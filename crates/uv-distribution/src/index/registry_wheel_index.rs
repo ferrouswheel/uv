@@ -107,11 +107,13 @@ impl<'a> RegistryWheelIndex<'a> {
     ) -> Vec<IndexEntry<'index>> {
         let mut entries = vec![];
 
+        tracing::debug!("Indexing package: {}", package);
         let mut seen = FxHashSet::default();
         for index in index_locations.allowed_indexes() {
             if !seen.insert(index.url()) {
                 continue;
             }
+            tracing::debug!("  Scanning index: {}", index.url());
 
             // Index all the wheels that were downloaded directly from the registry.
             let wheel_dir = cache.shard(
@@ -288,6 +290,10 @@ impl<'a> RegistryWheelIndex<'a> {
                 })
         });
 
+        tracing::debug!("  Found {} cache entries for {}", entries.len(), package);
+        for entry in &entries {
+            tracing::debug!("    - {} from {}", entry.dist.filename, entry.index.url());
+        }
         entries
     }
 

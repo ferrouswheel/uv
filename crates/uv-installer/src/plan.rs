@@ -194,24 +194,58 @@ impl<'a> Planner<'a> {
             // Identify any cached distributions that satisfy the requirement.
             match dist.as_ref() {
                 Dist::Built(BuiltDist::Registry(wheel)) => {
+                    debug!(
+                        "Checking cache for registry wheel: {} (filename: {}) from index: {}",
+                        wheel.name(),
+                        wheel.best_wheel().filename,
+                        wheel.best_wheel().index
+                    );
+                    let mut found_any = false;
+                    let mut entry_count = 0;
                     if let Some(distribution) = registry_index.get(wheel.name()).find_map(|entry| {
+                        found_any = true;
+                        entry_count += 1;
+                        debug!(
+                            "  Cache entry #{}: {} from index: {}",
+                            entry_count,
+                            entry.dist.filename,
+                            entry.index.url()
+                        );
                         if *entry.index.url() != wheel.best_wheel().index {
+                            debug!(
+                                "  -> Index mismatch: cache={} != requested={}",
+                                entry.index.url(),
+                                wheel.best_wheel().index
+                            );
                             return None;
                         }
                         if entry.dist.filename != wheel.best_wheel().filename {
+                            debug!(
+                                "  -> Filename mismatch: cache={} != requested={}",
+                                entry.dist.filename,
+                                wheel.best_wheel().filename
+                            );
                             return None;
                         }
                         if entry.built && no_build {
+                            debug!("  -> Built wheel rejected (no_build)");
                             return None;
                         }
                         if !entry.built && no_binary {
+                            debug!("  -> Binary wheel rejected (no_binary)");
                             return None;
                         }
+                        debug!("  -> Match found!");
                         Some(&entry.dist)
                     }) {
                         debug!("Registry requirement already cached: {distribution}");
                         cached.push(CachedDist::Registry(distribution.clone()));
                         continue;
+                    }
+                    if !found_any {
+                        debug!("  No cache entries found for {}", wheel.name());
+                    } else {
+                        debug!("  Checked {} cache entries, none matched", entry_count);
                     }
                 }
                 Dist::Built(BuiltDist::DirectUrl(wheel)) => {
